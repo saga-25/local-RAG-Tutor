@@ -37,6 +37,7 @@ class CreateSessionRequest(BaseModel):
     notebook_id: str | None = None  # Optional, single notebook mode
     records: list[dict] | None = None  # Optional, cross-notebook mode with direct records
     notebook_references: list[dict] | None = None
+    bucket_name: str | None = None
 
 
 class ChatRequest(BaseModel):
@@ -72,6 +73,14 @@ class RetryPageRequest(BaseModel):
 
     session_id: str
     page_index: int
+
+
+class UpdateSessionRequest(BaseModel):
+    """Update guided learning session metadata."""
+
+    session_id: str
+    title: str | None = None
+    bucket_name: str | None = None
 
 
 # === Helper Functions ===
@@ -170,6 +179,7 @@ async def create_session(request: CreateSessionRequest):
             user_input=user_input,
             display_title=raw_user_input,
             notebook_context=notebook_context,
+            bucket_name=(request.bucket_name or "").strip(),
         )
 
         if result and "session_id" in result:
@@ -268,6 +278,26 @@ async def retry_page(request: RetryPageRequest):
         return result
     except Exception as e:
         logger.error(f"Retry page failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/update_session")
+async def update_session(request: UpdateSessionRequest):
+    """Rename a lesson or move it to another history bucket."""
+    try:
+        manager = get_guide_manager()
+        result = await manager.update_session_metadata(
+            request.session_id,
+            title=request.title,
+            bucket_name=request.bucket_name,
+        )
+        if not result.get("success"):
+            raise HTTPException(status_code=404, detail=result.get("error", "Session not found"))
+        return result
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Update session failed: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 

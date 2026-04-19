@@ -29,7 +29,8 @@ type PagePayload = {
   status?: SessionState["status"];
 };
 
-export function useGuideSession() {
+export function useGuideSession(options?: { restorePersistedSession?: boolean }) {
+  const restorePersistedSession = options?.restorePersistedSession ?? true;
   const isHydrated = useRef(false);
   const pollingRef = useRef<number | null>(null);
 
@@ -257,6 +258,10 @@ export function useGuideSession() {
   ]);
 
   useEffect(() => {
+    if (!restorePersistedSession) {
+      isHydrated.current = true;
+      return;
+    }
     if (typeof window === "undefined") return;
     let cancelled = false;
 
@@ -329,7 +334,7 @@ export function useGuideSession() {
     return () => {
       cancelled = true;
     };
-  }, [clearPersistedGuideState, isSessionMissingResponse, resetGuideState]);
+  }, [clearPersistedGuideState, isSessionMissingResponse, resetGuideState, restorePersistedSession]);
 
   useEffect(() => {
     if (isHydrated.current) {
@@ -375,6 +380,7 @@ export function useGuideSession() {
     async (
       userInput: string,
       notebookReferences?: Array<{ notebook_id: string; record_ids: string[] }>,
+      bucketName?: string,
     ) => {
       const trimmedInput = userInput.trim();
       if (!trimmedInput) return;
@@ -395,6 +401,7 @@ export function useGuideSession() {
             ...(notebookReferences?.length
               ? { notebook_references: notebookReferences }
               : {}),
+            ...(bucketName?.trim() ? { bucket_name: bucketName.trim() } : {}),
           }),
         });
         const data = await res.json();
@@ -981,6 +988,34 @@ export function useGuideSession() {
     [addChatMessage, stopPolling],
   );
 
+  const updateSession = useCallback(
+    async (sessionId: string, updates: { title?: string; bucket_name?: string }) => {
+      try {
+        const res = await fetch(apiUrl("/api/v1/guide/update_session"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            session_id: sessionId,
+            ...updates,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || data.detail || "Failed to update session");
+        }
+        if (sessionState.session_id === sessionId) {
+          setSessionState((prev) => ({
+            ...prev,
+            topic: typeof updates.title === "string" ? updates.title.trim() || prev.topic : prev.topic,
+          }));
+        }
+      } catch (err) {
+        console.error("Failed to update guided learning session:", err);
+      }
+    },
+    [sessionState.session_id],
+  );
+
   const canStart =
     sessionState.status === "initialized" &&
     sessionState.knowledge_points.length > 0;
@@ -1017,5 +1052,6 @@ export function useGuideSession() {
     fixHtml,
     resetSession,
     loadSession,
+    updateSession,
   };
 }

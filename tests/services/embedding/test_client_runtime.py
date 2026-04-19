@@ -65,10 +65,10 @@ def test_resolve_adapter_class_supports_canonical_providers() -> None:
     assert _resolve_adapter_class("cohere").__name__ == "CohereEmbeddingAdapter"
     assert _resolve_adapter_class("jina").__name__ == "JinaEmbeddingAdapter"
     assert _resolve_adapter_class("ollama").__name__ == "OllamaEmbeddingAdapter"
+    assert _resolve_adapter_class("huggingface").__name__ == "HuggingFaceEmbeddingAdapter"
     assert _resolve_adapter_class("vllm").__name__ == "OpenAICompatibleEmbeddingAdapter"
 
 
 def test_resolve_adapter_class_rejects_unknown_provider() -> None:
     with pytest.raises(ValueError, match="Unknown embedding binding"):
-        _resolve_adapter_class("huggingface")
-
+        _resolve_adapter_class("unknown-provider")

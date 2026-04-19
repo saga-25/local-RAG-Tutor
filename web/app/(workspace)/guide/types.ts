@@ -41,6 +41,7 @@ export type PageStatus = "pending" | "generating" | "ready" | "failed";
 export interface SessionSummary {
   session_id: string;
   topic: string;
+  bucket_name: string;
   status: "initialized" | "learning" | "completed";
   created_at: number;
   total_points: number;

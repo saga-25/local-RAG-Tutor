@@ -33,11 +33,20 @@ export default function HTMLViewer({
 
   const sanitizeHtml = (rawHtml: string) =>
     rawHtml
-      .replace(/<script(?![^>]*katex)[\s\S]*?>[\s\S]*?<\/script>/gi, "")
+      // Only strip <script src="..."> tags that load from non-trusted external URLs.
+      // Inline <script> blocks (which power button handlers, tabs, simulations, etc.)
+      // must be preserved — they are the entire reason the generated pages are interactive.
+      .replace(
+        /<script([^>]*)\s+src\s*=\s*(['"])(?!https?:\/\/(?:cdn\.|unpkg\.|cdnjs\.|esm\.|jsdelivr\.|katex\.)).*?\2[^>]*>[\s\S]*?<\/script>/gi,
+        ""
+      )
+      // Strip dangerous inline event-handler attributes (e.g. onclick="evil()") but
+      // preserve the KaTeX onload used to render math after CDN scripts load.
       .replace(/\son[a-z]+\s*=\s*(['"]).*?\1/gi, (match) => {
         if (/onload\s*=\s*(['"])renderMathInElement/i.test(match)) return match;
         return "";
       })
+      // Strip javascript: pseudo-protocol in href/src to prevent navigation hijacks.
       .replace(/\s(href|src)\s*=\s*(['"])javascript:[\s\S]*?\2/gi, "");
 
   useEffect(() => {

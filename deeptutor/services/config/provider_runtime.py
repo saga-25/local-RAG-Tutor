@@ -37,6 +37,7 @@ EMBEDDING_PROVIDER_ALIASES = {
     "google": "openai",
     "gemini": "openai",
     "huggingface": "custom",
+    "huggingface_cloud": "huggingface_cloud",
     "lm_studio": "vllm",
     "openai_compatible": "custom",
 }
@@ -83,6 +84,20 @@ EMBEDDING_PROVIDER_DEFAULTS: dict[str, dict[str, Any]] = {
         "keywords": ("ollama", "nomic-embed", "mxbai", "snowflake-arctic", "all-minilm"),
         "is_local": True,
         "api_key_envs": (),
+    },
+    "huggingface": {
+        "mode": "local",
+        "default_api_base": "",
+        "keywords": ("huggingface", "sentence-transformers", "all-minilm-l6-v2"),
+        "is_local": True,
+        "api_key_envs": (),
+    },
+    "huggingface_cloud": {
+        "mode": "standard",
+        "default_api_base": "https://router.huggingface.co",
+        "keywords": ("hf-cloud", "huggingface-cloud", "hf-inference"),
+        "is_local": False,
+        "api_key_envs": ("HF_TOKEN", "HUGGINGFACEHUB_API_TOKEN", "HF_API_KEY"),
     },
     "vllm": {
         "mode": "local",
@@ -409,6 +424,8 @@ def _resolve_embedding_provider(
     if _is_local_base_url(api_base):
         if api_base and "11434" in api_base:
             return "ollama"
+        if api_base and ("huggingface" in api_base.lower() or "sentence-transformers" in api_base.lower()):
+            return "huggingface"
         return "vllm"
 
     for provider_name, spec in EMBEDDING_PROVIDER_DEFAULTS.items():
@@ -420,6 +437,8 @@ def _resolve_embedding_provider(
         if configured.api_key:
             return provider_name
 
+    if "huggingface" in model.lower() or "sentence-transformers" in model.lower():
+        return "huggingface_cloud"
     return "openai"
 
 

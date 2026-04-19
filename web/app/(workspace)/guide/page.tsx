@@ -48,7 +48,8 @@ export default function GuidePage() {
     fixHtml,
     resetSession,
     loadSession,
-  } = useGuideSession();
+    updateSession,
+  } = useGuideSession({ restorePersistedSession: false });
 
   const { sessions, loading: historyLoading, refresh: refreshHistory } = useGuideHistory();
 
@@ -56,11 +57,13 @@ export default function GuidePage() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarWide, setSidebarWide] = useState(false);
   const [topicInput, setTopicInput] = useState("");
+  const [bucketInput, setBucketInput] = useState("");
   const [showNotebookPicker, setShowNotebookPicker] = useState(false);
   const [selectedNotebookRecords, setSelectedNotebookRecords] = useState<
     SelectedRecord[]
   >([]);
   const [showSaveModal, setShowSaveModal] = useState(false);
+  const [isLibraryView, setIsLibraryView] = useState(false);
 
   const [hiddenSummaryBySession, setHiddenSummaryBySession] = useState<
     Record<string, boolean>
@@ -131,8 +134,16 @@ export default function GuidePage() {
     };
   }, [sessionState]);
 
+  useEffect(() => {
+    if (bucketInput.trim() || selectedNotebookRecords.length === 0) return;
+    const notebookNames = Array.from(
+      new Set(selectedNotebookRecords.map((record) => record.notebookName)),
+    );
+    setBucketInput(notebookNames.length === 1 ? notebookNames[0] : "Mixed notebooks");
+  }, [bucketInput, selectedNotebookRecords]);
+
   const handleCreateSession = () => {
-    createSession(topicInput, notebookReferencesPayload);
+    createSession(topicInput, notebookReferencesPayload, bucketInput);
   };
 
   const handleResetSession = async () => {
@@ -144,6 +155,14 @@ export default function GuidePage() {
     await loadSession(sessionId);
   };
 
+  const handleUpdateSession = async (
+    sessionId: string,
+    updates: { title?: string; bucket_name?: string },
+  ) => {
+    await updateSession(sessionId, updates);
+    refreshHistory();
+  };
+
   const handleFixHtml = async (description: string) => {
     return await fixHtml(description);
   };
@@ -151,8 +170,10 @@ export default function GuidePage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
+    const view = params.get("view");
+    setIsLibraryView(view === "library");
     const session = params.get("session");
-    if (session) {
+    if (view !== "library" && session) {
       void loadSession(session);
     }
   }, [loadSession]);
@@ -227,6 +248,21 @@ export default function GuidePage() {
                 )}
               </div>
 
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-900/50">
+                <div className="text-sm font-medium text-slate-800 dark:text-slate-100">
+                  {t("History Bucket")}
+                </div>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {t("Group this lesson in history by notebook, topic, or any custom label.")}
+                </p>
+                <input
+                  value={bucketInput}
+                  onChange={(e) => setBucketInput(e.target.value)}
+                  placeholder={t("e.g. Calculus notebook, Exam prep, Week 3")}
+                  className="mt-3 w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-indigo-900/40"
+                />
+              </div>
+
               <button
                 onClick={handleCreateSession}
                 disabled={isLoading || !topicInput.trim()}
@@ -260,6 +296,11 @@ export default function GuidePage() {
               onLoadSession={handleLoadSession}
               onNewSession={handleResetSession}
             />
+            {isLibraryView && sessionState.status === "idle" && (
+              <div className="rounded-xl border border-dashed border-indigo-200 bg-indigo-50/60 px-4 py-3 text-sm text-indigo-900 dark:border-indigo-900/40 dark:bg-indigo-950/25 dark:text-indigo-200">
+                {t("You are viewing the guided learning library. Select a lesson or create a new one to continue.")}
+              </div>
+            )}
             <ChatPanel
               messages={chatMessages}
               isLearning={sessionState.status === "learning" && currentPageReady}
@@ -325,6 +366,8 @@ export default function GuidePage() {
               sessions={sessions}
               loading={historyLoading}
               onLoadSession={handleLoadSession}
+              onUpdateSession={handleUpdateSession}
+              onRefresh={refreshHistory}
             />
           </div>
         ) : (

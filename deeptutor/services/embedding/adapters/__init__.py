@@ -7,6 +7,8 @@ Embedding adapters for different providers.
 
 from .base import BaseEmbeddingAdapter, EmbeddingRequest, EmbeddingResponse
 from .cohere import CohereEmbeddingAdapter
+from .huggingface import HuggingFaceEmbeddingAdapter
+from .huggingface_cloud import HuggingFaceCloudEmbeddingAdapter
 from .jina import JinaEmbeddingAdapter
 from .ollama import OllamaEmbeddingAdapter
 from .openai_compatible import OpenAICompatibleEmbeddingAdapter
@@ -16,6 +18,8 @@ __all__ = [
     "EmbeddingRequest",
     "EmbeddingResponse",
     "OpenAICompatibleEmbeddingAdapter",
+    "HuggingFaceEmbeddingAdapter",
+    "HuggingFaceCloudEmbeddingAdapter",
     "JinaEmbeddingAdapter",
     "CohereEmbeddingAdapter",
     "OllamaEmbeddingAdapter",

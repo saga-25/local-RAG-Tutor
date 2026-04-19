@@ -283,3 +283,11 @@ celerybeat.pid
 *.wav
 *.ogg
 !demo/*.mp4
+
+# ============================================
+# Local Environment Reports and Configs
+# ============================================
+install_report.txt
+install_report_utf8.txt
+nvidia_models.json
+ollama_full_models.json

@@ -29,6 +29,7 @@ class GuidedSession:
     notebook_id: str
     notebook_name: str
     created_at: float
+    bucket_name: str = ""
     knowledge_points: list[dict[str, Any]] = field(default_factory=list)
     current_index: int = -1
     chat_history: list[dict[str, Any]] = field(default_factory=list)
@@ -340,6 +341,7 @@ class GuideManager:
         user_input: str,
         display_title: str | None = None,
         notebook_context: str = "",
+        bucket_name: str = "",
     ) -> dict[str, Any]:
         """
         Create new learning session
@@ -378,11 +380,13 @@ class GuideManager:
             }
 
         session_title = (display_title or user_input).strip().replace("\n", " ")[:50]
+        resolved_bucket = (bucket_name or session_title or "Guided Learning").strip()
 
         session = GuidedSession(
             session_id=session_id,
             notebook_id="user_input",
             notebook_name=session_title or "Guided Learning",
+            bucket_name=resolved_bucket,
             created_at=time.time(),
             knowledge_points=knowledge_points,
             current_index=-1,
@@ -398,6 +402,7 @@ class GuideManager:
             "session_id": session_id,
             "knowledge_points": knowledge_points,
             "total_points": len(knowledge_points),
+            "bucket_name": resolved_bucket,
             "message": f"Learning plan created with {len(knowledge_points)} knowledge points",
         }
 
@@ -728,6 +733,7 @@ class GuideManager:
                     {
                         "session_id": data.get("session_id", ""),
                         "topic": data.get("notebook_name", ""),
+                        "bucket_name": data.get("bucket_name") or data.get("notebook_name", ""),
                         "status": data.get("status", "initialized"),
                         "created_at": data.get("created_at", 0),
                         "total_points": total_points,
@@ -739,6 +745,32 @@ class GuideManager:
                 continue
         summaries.sort(key=lambda s: s["created_at"], reverse=True)
         return summaries
+
+    async def update_session_metadata(
+        self,
+        session_id: str,
+        *,
+        title: str | None = None,
+        bucket_name: str | None = None,
+    ) -> dict[str, Any]:
+        session = self._load_session(session_id)
+        if not session:
+            return {"success": False, "error": "Session does not exist"}
+
+        if title is not None:
+            cleaned_title = title.strip()
+            if cleaned_title:
+                session.notebook_name = cleaned_title[:100]
+        if bucket_name is not None:
+            session.bucket_name = (bucket_name.strip() or session.notebook_name or "Guided Learning")
+
+        self._save_session(session)
+        return {
+            "success": True,
+            "session_id": session_id,
+            "title": session.notebook_name,
+            "bucket_name": session.bucket_name,
+        }
 
     async def reset_session(self, session_id: str) -> dict[str, Any]:
         """Detach from a session (cancel tasks, clear cache, but keep the file for history)."""

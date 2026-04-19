@@ -32,7 +32,7 @@ const PRIMARY_NAV: NavEntry[] = [
   { href: "/", label: "Chat", icon: MessageSquare },
   { href: "/agents", label: "TutorBot", icon: Bot },
   { href: "/co-writer", label: "Co-Writer", icon: PenLine },
-  { href: "/guide", label: "Guided Learning", icon: GraduationCap },
+  { href: "/guide?view=library", label: "Guided Learning", icon: GraduationCap },
   { href: "/knowledge", label: "Knowledge", icon: BookOpen },
   { href: "/memory", label: "Memory", icon: Brain },
 ];
@@ -100,7 +100,12 @@ export function SidebarShell({
 
         <nav className="flex flex-col items-center gap-px pt-1">
           {PRIMARY_NAV.map((item) => {
-            const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+            const active =
+              item.href === "/"
+                ? pathname === "/"
+                : item.href.startsWith("/guide")
+                  ? pathname.startsWith("/guide")
+                  : pathname.startsWith(item.href);
             return (
               <div key={item.href} className="flex flex-col items-center">
                 <Link
@@ -177,7 +182,12 @@ export function SidebarShell({
           </button>
 
           {PRIMARY_NAV.map((item) => {
-            const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+            const active =
+              item.href === "/"
+                ? pathname === "/"
+                : item.href.startsWith("/guide")
+                  ? pathname.startsWith("/guide")
+                  : pathname.startsWith(item.href);
             const hasSessionsBelow = item.href === "/" && showSessions && onSelectSession && onRenameSession && onDeleteSession;
             const hasBots = item.href === "/agents";
             return (

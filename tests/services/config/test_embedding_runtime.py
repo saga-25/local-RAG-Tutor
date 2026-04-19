@@ -52,6 +52,9 @@ def _env(tmp_path: Path, lines: list[str]) -> EnvStore:
         "COHERE_API_KEY=",
         "JINA_API_KEY=",
         "HOSTED_VLLM_API_KEY=",
+        "HF_TOKEN=",
+        "HUGGINGFACEHUB_API_TOKEN=",
+        "HF_API_KEY=",
     ]
     env_path = tmp_path / ".env"
     env_path.write_text("\n".join(defaults + lines) + "\n", encoding="utf-8")
@@ -180,3 +183,42 @@ def test_embedding_provider_env_key_fallback(tmp_path: Path) -> None:
     resolved = resolve_embedding_runtime_config(catalog=catalog, env_store=env)
     assert resolved.provider_name == "cohere"
     assert resolved.api_key == "cohere-test-key"
+
+
+def test_embedding_huggingface_cloud_uses_hf_token(tmp_path: Path) -> None:
+    catalog = _build_catalog(
+        embedding_profile={
+            "id": "embedding-p",
+            "name": "Embedding",
+            "binding": "huggingface_cloud",
+            "base_url": "",
+            "api_key": "",
+            "api_version": "",
+            "extra_headers": {},
+            "models": [
+                {
+                    "id": "embedding-m",
+                    "name": "m",
+                    "model": "sentence-transformers/all-MiniLM-L6-v2",
+                    "dimension": "384",
+                }
+            ],
+        }
+    )
+    env = _env(
+        tmp_path,
+        [
+            "HF_TOKEN=hf-test-token",
+            "EMBEDDING_BINDING=",
+            "EMBEDDING_MODEL=",
+            "EMBEDDING_API_KEY=",
+            "EMBEDDING_HOST=",
+            "EMBEDDING_DIMENSION=",
+            "EMBEDDING_API_VERSION=",
+        ],
+    )
+    resolved = resolve_embedding_runtime_config(catalog=catalog, env_store=env)
+    assert resolved.provider_name == "huggingface_cloud"
+    assert resolved.provider_mode == "standard"
+    assert resolved.api_key == "hf-test-token"
+    assert resolved.effective_url == "https://api-inference.huggingface.co"
